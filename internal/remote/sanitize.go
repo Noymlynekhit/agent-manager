@@ -3,6 +3,7 @@ package remote
 import (
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -57,6 +58,9 @@ func cleanSession(s sessioncmd.Session) (sessioncmd.Session, error) {
 	}
 	if s.SpawnedBy != "" && validID(s.SpawnedBy) != nil {
 		s.SpawnedBy = ""
+	}
+	if _, err := time.Parse(time.RFC3339, s.CreatedAt); err != nil {
+		s.CreatedAt = ""
 	}
 	s.Name = cleanText(s.Name)
 	s.Tool = cleanText(s.Tool)

@@ -55,8 +55,8 @@ func TestCleanStyledScreenKeepsOnlyColors(t *testing.T) {
 func TestSnapshotIsCleaned(t *testing.T) {
 	c, _ := recorder(t, `{"version":1,"sessions":[
 		{"id":"a1","name":"`+hostile+`","tool":"`+hostile+`","group":"`+hostile+`","directory":"`+hostile+`",
-		 "status":"`+hostile+`","branch":"`+hostile+`","environment":"`+hostile+`","agent_session_id":"`+hostile+`","spawned_by":"`+hostile+`"},
-		{"id":"a2","spawned_by":"creator"},
+		 "status":"`+hostile+`","branch":"`+hostile+`","environment":"`+hostile+`","agent_session_id":"`+hostile+`","created_at":"`+hostile+`","spawned_by":"`+hostile+`"},
+		{"id":"a2","created_at":"2026-12-24T10:13:00Z","spawned_by":"creator"},
 		{"id":"a1; rm -rf ~","name":"evil"},
 		{"id":"","name":"blank"}],
 	"terminals":[
@@ -74,7 +74,7 @@ func TestSnapshotIsCleaned(t *testing.T) {
 		Sessions: []sessioncmd.Session{
 			{ID: "a1", Name: clean, Tool: clean, Group: clean, Directory: clean,
 				Status: clean, Branch: clean, Environment: clean, AgentSessionID: clean},
-			{ID: "a2", SpawnedBy: "creator"},
+			{ID: "a2", CreatedAt: "2026-12-24T10:13:00Z", SpawnedBy: "creator"},
 		},
 		Terminals: []sessioncmd.Terminal{
 			{ID: "t1", Name: clean, Group: clean, Directory: clean, Status: clean, ParentID: "a1", ParentName: clean},
