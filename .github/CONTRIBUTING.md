@@ -81,9 +81,11 @@ If you keep several checkouts at once, such as one worktree per agent session, b
 go env -w GOFLAGS=-trimpath
 ```
 
+This replaces any `GOFLAGS` you saved before and applies to every Go project on your machine. Run `go env GOFLAGS` first; if it prints flags, keep them in the new value, such as `go env -w "GOFLAGS=-mod=readonly -trimpath"`. A `GOFLAGS` exported by your shell wins over the saved one, so add `-trimpath` there instead.
+
 Go puts the checkout's directory into its build cache key. Without `-trimpath` every worktree compiles and stores its own copy of each package, 100 to 170 MB for `internal/ui` alone, and Go keeps unused entries for five days. With it, worktrees of the same commit share one cache.
 
-Panics and race reports then name files by module path. `github.com/YoanWai/agent-manager/internal/ui/updates.go` is `internal/ui/updates.go` in your checkout. Delve, including VS Code's debugger, can't map a trimmed build to your files without `substitutePath` rules, so build debug binaries with `GOFLAGS=-trimpath=false`, for example in the `env` of your `launch.json`. Outside the repo, `pprof -list` needs `-source_path=<checkout> -trim_path=github.com/YoanWai/agent-manager`. `go env -u GOFLAGS` removes the setting.
+Panics and race reports then name files by module path. `github.com/YoanWai/agent-manager/internal/ui/updates.go` is `internal/ui/updates.go` in your checkout. Delve, including VS Code's debugger, can't map a trimmed build to your files without `substitutePath` rules, so build debug binaries with `GOFLAGS=-trimpath=false`, for example in the `env` of your `launch.json`. Outside the repo, `pprof -list` needs `-source_path=<checkout> -trim_path=github.com/YoanWai/agent-manager`. `go env -u GOFLAGS` removes the saved setting; if you had flags before, save those again with `go env -w`.
 
 ## Checks
 
