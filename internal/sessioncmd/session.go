@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/YoanWai/agent-manager/clis"
 	"github.com/YoanWai/agent-manager/internal/catalog"
@@ -18,6 +17,10 @@ import (
 	"github.com/YoanWai/agent-manager/internal/tmux"
 	"github.com/charmbracelet/x/ansi"
 )
+
+// CreatedAtLayout is RFC3339 with every nanosecond digit: time.RFC3339Nano
+// trims trailing zeros, and strings of different lengths do not sort by time.
+const CreatedAtLayout = "2006-01-02T15:04:05.000000000Z07:00"
 
 type Session struct {
 	ID             string `json:"id" jsonschema:"agent session id"`
@@ -127,7 +130,7 @@ func sessionRow(sess store.Session, running, self bool, path string) Session {
 		Branch:         sess.WorktreeBranch,
 		Environment:    sess.Environment,
 		AgentSessionID: sess.AgentSessionID,
-		CreatedAt:      sess.CreatedAt.UTC().Format(time.RFC3339),
+		CreatedAt:      sess.CreatedAt.UTC().Format(CreatedAtLayout),
 		SpawnedBy:      sess.SpawnedBy,
 		Self:           self,
 	}

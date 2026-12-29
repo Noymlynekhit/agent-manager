@@ -74,7 +74,7 @@ func TestSnapshotIsCleaned(t *testing.T) {
 		Sessions: []sessioncmd.Session{
 			{ID: "a1", Name: clean, Tool: clean, Group: clean, Directory: clean,
 				Status: clean, Branch: clean, Environment: clean, AgentSessionID: clean},
-			{ID: "a2", CreatedAt: "2026-12-24T10:13:00Z", SpawnedBy: "creator"},
+			{ID: "a2", CreatedAt: "2026-12-24T10:13:00.000000000Z", SpawnedBy: "creator"},
 		},
 		Terminals: []sessioncmd.Terminal{
 			{ID: "t1", Name: clean, Group: clean, Directory: clean, Status: clean, ParentID: "a1", ParentName: clean},
@@ -183,5 +183,23 @@ func TestRemoteErrorTextIsCleaned(t *testing.T) {
 	}
 	if got := (&Error{Host: "g\x1b]0;x\x07pu", Err: context.Canceled}).Error(); got != "gpu: context canceled" {
 		t.Fatalf("Error() = %q", got)
+	}
+}
+
+func TestSessionCreationTimeIsRewrittenOrDropped(t *testing.T) {
+	cases := map[string]string{
+		"2026-12-24T10:13:00.100000000Z": "2026-12-24T10:13:00.100000000Z",
+		"2026-12-24T12:13:00+02:00":      "2026-12-24T10:13:00.000000000Z",
+		"2026-12-24T1:13:00Z":            "2026-12-24T01:13:00.000000000Z",
+		"2026-12-24T10:13:00+24:00":      "2026-12-23T10:13:00.000000000Z",
+		"2026-12-24":                     "",
+		"":                               "",
+	}
+	for in, want := range cases {
+		got, err := cleanSession(sessioncmd.Session{ID: "a1", CreatedAt: in})
+		testenv.Must(t, err)
+		if got.CreatedAt != want {
+			t.Errorf("created_at %q = %q, want %q", in, got.CreatedAt, want)
+		}
 	}
 }

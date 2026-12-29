@@ -59,7 +59,11 @@ func cleanSession(s sessioncmd.Session) (sessioncmd.Session, error) {
 	if s.SpawnedBy != "" && validID(s.SpawnedBy) != nil {
 		s.SpawnedBy = ""
 	}
-	if _, err := time.Parse(time.RFC3339, s.CreatedAt); err != nil {
+	// time.Parse takes some times RFC3339 does not, such as a one-digit hour,
+	// so the parsed time is written out again instead of passing the text on.
+	if created, err := time.Parse(time.RFC3339, s.CreatedAt); err == nil {
+		s.CreatedAt = created.UTC().Format(sessioncmd.CreatedAtLayout)
+	} else {
 		s.CreatedAt = ""
 	}
 	s.Name = cleanText(s.Name)
