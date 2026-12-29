@@ -79,3 +79,20 @@ func TestSavedReadsTheHomeAndProfileTheLaunchSelects(t *testing.T) {
 		t.Errorf("conv-claude under %+v = %v %v, want saved", launch, saved, err)
 	}
 }
+
+func TestUnsavedLooksUnderEveryProject(t *testing.T) {
+	claudeDir := t.TempDir()
+	launch := agentsession.Launch{Cwd: t.TempDir(), Env: agentsession.Env{"CLAUDE_CONFIG_DIR": claudeDir}}
+	cli := clitest.Load(t, CLI)
+	if unsaved, err := cli.Unsaved("conv-claude", launch); err != nil || !unsaved {
+		t.Errorf("before any conversation = %v %v, want unsaved", unsaved, err)
+	}
+	testenv.WriteFile(t, filepath.Join(claudeDir, "projects", "another-folder", "conv-claude.jsonl"), "{}\n", time.Now())
+	testenv.WriteFile(t, filepath.Join(claudeDir, "projects", "stray-file"), "", time.Now())
+	if unsaved, err := cli.Unsaved("conv-claude", launch); err != nil || unsaved {
+		t.Errorf("saved under another folder = %v %v, want saved", unsaved, err)
+	}
+	if unsaved, err := cli.Unsaved("conv-missing", launch); err != nil || !unsaved {
+		t.Errorf("an id no project holds = %v %v, want unsaved", unsaved, err)
+	}
+}
