@@ -61,10 +61,13 @@ func cleanSession(s sessioncmd.Session) (sessioncmd.Session, error) {
 	}
 	// time.Parse takes some times RFC3339 does not, such as a one-digit hour,
 	// so the parsed time is written out again instead of passing the text on.
-	if created, err := time.Parse(time.RFC3339, s.CreatedAt); err == nil {
-		s.CreatedAt = created.UTC().Format(sessioncmd.CreatedAtLayout)
-	} else {
+	// Moving to UTC can leave the four-digit years RFC3339 can hold.
+	created, err := time.Parse(time.RFC3339, s.CreatedAt)
+	created = created.UTC()
+	if err != nil || created.Year() < 0 || created.Year() > 9999 {
 		s.CreatedAt = ""
+	} else {
+		s.CreatedAt = created.Format(sessioncmd.CreatedAtLayout)
 	}
 	s.Name = cleanText(s.Name)
 	s.Tool = cleanText(s.Tool)
