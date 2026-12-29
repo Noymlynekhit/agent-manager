@@ -21,7 +21,7 @@ const capturedDraft = "fix the login bug"
 // composer was captured, and goes on once the draft is cleared.
 func TestInboxHoldsTheQueueBehindADraftWithTheCaretAtItsStart(t *testing.T) {
 	testenv.SkipPOSIXShell(t)
-	for _, frames := range composerFrames {
+	for _, frames := range composerFrames(t) {
 		t.Run(frames.tool, func(t *testing.T) {
 			m := buildModel(t)
 			sess := spawnedSession(t, m, frames.replay("composer-draft-start"))
@@ -54,12 +54,12 @@ func TestInboxHoldsTheQueueBehindADraftWithTheCaretAtItsStart(t *testing.T) {
 // draft, so it holds nothing back.
 func TestInboxDeliversIntoAnEmptyComposerShowingItsHint(t *testing.T) {
 	testenv.SkipPOSIXShell(t)
-	for _, frames := range composerFrames {
+	for _, frames := range composerFrames(t) {
 		t.Run(frames.tool, func(t *testing.T) {
 			m := buildModel(t)
 			sess := spawnedSession(t, m, frames.replay("composer-empty"))
 			sender := senderSession(t, m)
-			pane := settledPane(t, m, sess.ID)
+			pane := settledPane(t, m, sess.ID, frames.lastLine(t, "composer-empty"))
 			id := sendFrom(t, m, sender, sess.ID, "then open the pull request")
 			if _, err := m.poller.maybeDeliverInbox(sess, pane, status.Idle, true); err != nil {
 				t.Fatalf("maybeDeliverInbox: %v", err)

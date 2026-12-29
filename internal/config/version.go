@@ -18,6 +18,7 @@ import (
 
 type OutdatedToolError struct {
 	Binary            string
+	Install           deps.Recipe
 	Installed         string
 	Minimum           string
 	ManagedExternally bool
@@ -25,7 +26,7 @@ type OutdatedToolError struct {
 
 func (e OutdatedToolError) Error() string {
 	head := e.Binary + " " + e.Installed + " is older than " + e.Minimum + ", the oldest version agent-manager supports."
-	if command := deps.Command(e.Binary); command != "" && !e.ManagedExternally {
+	if command := e.Install.Command(e.Binary); command != "" && !e.ManagedExternally {
 		return head + " Update it with: " + command
 	}
 	return head + " Update it the way you installed it."
@@ -33,17 +34,28 @@ func (e OutdatedToolError) Error() string {
 
 var versionNumber = regexp.MustCompile(`\d+\.\d+\.\d+`)
 
-// readVersionOutput gives the probe ten seconds, and a second more for a
-// child the CLI leaves holding stdout, so one stuck CLI cannot hold the
-// probe lock and every spawn with it.
+// versionProbeLimit is long enough for the first start of a large CLI, which
+// Windows scans before it runs.
+var versionProbeLimit = 30 * time.Second
+
+// readVersionOutput limits the probe, and gives a second more to a child the
+// CLI leaves holding stdout, so one stuck CLI cannot hold the probe lock and
+// every spawn with it.
 var readVersionOutput = func(path string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), versionProbeLimit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, "--version")
 	cmd.WaitDelay = time.Second
 	out, err := cmd.Output()
 	if errors.Is(err, exec.ErrWaitDelay) {
 		return out, nil
+	}
+	if err != nil && ctx.Err() != nil {
+		return nil, fmt.Errorf("no answer within %s", versionProbeLimit)
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && len(exit.Stderr) > 0 {
+		return nil, fmt.Errorf("%w: %s", err, strings.TrimSpace(string(exit.Stderr)))
 	}
 	return out, err
 }
@@ -52,15 +64,15 @@ var readVersionOutput = func(path string) ([]byte, error) {
 var probedVersions = map[string]string{}
 var versionProbeMu sync.Mutex
 
-// CheckVersion refuses a tool whose installed CLI is older than its
+// CheckVersion refuses a CLI whose installed release is older than its
 // MinimumVersion. A CLI this machine cannot run is the install error, so
 // the probe never reads a Windows copy on WSL as an old Linux build.
-func CheckVersion(tool Tool) error {
-	fields := strings.Fields(tool.Command)
-	if tool.MinimumVersion == "" || len(fields) == 0 {
+func CheckVersion(cli CLI) error {
+	fields := strings.Fields(cli.Command)
+	if cli.MinimumVersion == "" || len(fields) == 0 {
 		return nil
 	}
-	if err := CheckInstalled(tool.Command); err != nil {
+	if err := cli.CheckInstalled(cli.Command); err != nil {
 		return err
 	}
 	binary := fields[0]
@@ -68,10 +80,10 @@ func CheckVersion(tool Tool) error {
 	if err != nil {
 		return err
 	}
-	if update.VersionWithin(installed, tool.MinimumVersion, "") {
+	if update.VersionWithin(installed, cli.MinimumVersion, "") {
 		return nil
 	}
-	return OutdatedToolError{Binary: binary, Installed: installed, Minimum: tool.MinimumVersion,
+	return OutdatedToolError{Binary: binary, Install: cli.Install, Installed: installed, Minimum: cli.MinimumVersion,
 		ManagedExternally: strings.HasPrefix(filepath.ToSlash(resolved), "/nix/store/")}
 }
 
@@ -85,7 +97,7 @@ func installedVersion(binary string) (version, resolved string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	resolved, err = filepath.EvalSymlinks(path)
+	resolved, err = resolveProgram(path)
 	if err != nil {
 		return "", "", err
 	}

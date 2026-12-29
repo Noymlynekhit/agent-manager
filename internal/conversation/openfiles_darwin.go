@@ -6,6 +6,14 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
+	"golang.org/x/sys/unix"
+)
+
+// From <sys/proc.h>: the process exited and waits to be reaped, or is on its
+// way there.
+const (
+	sZomb  = 5
+	pWExit = 0x2000
 )
 
 // libproc's flavors and record sizes, from <sys/proc_info.h>.
@@ -58,7 +66,9 @@ func openFiles(pid int) ([]string, error) {
 	}
 	needed := procPIDInfo(int32(pid), procPIDListFDs, 0, nil, 0)
 	if needed <= 0 {
-		if !Alive(pid) {
+		// A process that is exiting, or waits to be reaped, still takes a
+		// signal, but libproc no longer answers for it.
+		if !Alive(pid) || exiting(pid) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("list the files process %d holds open: proc_pidinfo failed", pid)
@@ -87,4 +97,14 @@ func openFiles(pid int) ([]string, error) {
 		paths = append(paths, string(path))
 	}
 	return paths, nil
+}
+
+// exiting reports whether pid has begun to exit or is already gone, from the
+// kernel's process table, which answers for longer than libproc.
+func exiting(pid int) bool {
+	proc, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
+	if err != nil {
+		return !Alive(pid)
+	}
+	return proc.Proc.P_stat == sZomb || proc.Proc.P_flag&pWExit != 0
 }
