@@ -13,14 +13,16 @@ import (
 // conversation: unlike the pane, which Claude repaints in place and tmux
 // holds no history for, the transcript has the whole exchange.
 func transcriptPath(env agentsession.Env, cwd, sessionID string) (string, error) {
-	projects, err := projectsDir(env)
+	projects, err := projectsDir(env, cwd)
 	if err != nil {
 		return "", err
 	}
 	return filepath.Join(projects, projectSlug(agentsession.ResolvePath(cwd)), sessionID+".jsonl"), nil
 }
 
-func projectsDir(env agentsession.Env) (string, error) {
+// projectsDir reads a relative CLAUDE_CONFIG_DIR from cwd, as a Claude started
+// there does.
+func projectsDir(env agentsession.Env, cwd string) (string, error) {
 	configDir := env.Get("CLAUDE_CONFIG_DIR")
 	if configDir == "" {
 		home, err := env.HomeDir()
@@ -28,6 +30,9 @@ func projectsDir(env agentsession.Env) (string, error) {
 			return "", err
 		}
 		configDir = filepath.Join(home, ".claude")
+	}
+	if !filepath.IsAbs(configDir) {
+		configDir = filepath.Join(cwd, configDir)
 	}
 	return filepath.Join(configDir, "projects"), nil
 }
@@ -98,8 +103,9 @@ func saved(id string, launch agentsession.Launch) (bool, error) {
 
 // unsaved looks under every project, since `claude --resume` finds a
 // conversation from any directory and refuses only an id none of them holds.
+// A project that cannot be read is an error only when no other one holds it.
 func unsaved(id string, launch agentsession.Launch) (bool, error) {
-	projects, err := projectsDir(launch.Env)
+	projects, err := projectsDir(launch.Env, launch.Cwd)
 	if err != nil {
 		return false, err
 	}
@@ -107,13 +113,18 @@ func unsaved(id string, launch agentsession.Launch) (bool, error) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return false, err
 	}
+	var unread error
 	for _, dir := range dirs {
 		if dir.Type().IsRegular() {
 			continue
 		}
-		if saved, err := agentsession.FileSaved(filepath.Join(projects, dir.Name(), id+".jsonl"), nil); err != nil || saved {
-			return false, err
+		saved, err := agentsession.FileSaved(filepath.Join(projects, dir.Name(), id+".jsonl"), nil)
+		if saved {
+			return false, nil
+		}
+		if unread == nil {
+			unread = err
 		}
 	}
-	return true, nil
+	return unread == nil, unread
 }
